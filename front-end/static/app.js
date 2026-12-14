@@ -5,7 +5,6 @@ import {
   capitalize,
   encodingLabel,
   formatBytes,
-  imageMediaType,
   sourceSummaryPath,
 } from "/app-utils.js";
 import {
@@ -43,8 +42,6 @@ const elements = {
   cropSummary: document.querySelector("#crop-summary"),
   cropRole: document.querySelector("#crop-role"),
   resetCrops: document.querySelector("#reset-crops"),
-  import: document.querySelector("#import"),
-  sourceFile: document.querySelector("#source-file"),
   export: document.querySelector("#export"),
   exportLabel: document.querySelector("#export-label"),
   notification: document.querySelector("#notification"),
@@ -83,9 +80,7 @@ let previewController;
 let previewSequence = 0;
 let hasEncodedPreview = false;
 let notificationTimer;
-if (new URLSearchParams(window.location.search).has("imported")) {
-  setLiveStatus(elements, "Source image imported. Both crop frames were reset for the new dimensions.");
-} else if (new URLSearchParams(window.location.search).has("selected")) {
+if (new URLSearchParams(window.location.search).has("selected")) {
   setLiveStatus(elements, "Source changed. Both crop frames were reset for the selected source.");
 }
 
@@ -99,7 +94,6 @@ const config = await requireSource(
   initialConfig,
   fetchJSON,
   () => window.location.assign("/?selected=1"),
-  () => window.location.assign("/?imported=1"),
 );
 const specs = Object.fromEntries(
   config.outputs.map((output) => [output.role, output]),
@@ -143,43 +137,10 @@ elements.cropRole.addEventListener("change", () => {
   updateExportControls(elements, config.outputs);
 });
 
-elements.import.addEventListener("click", () => elements.sourceFile.click());
 elements.format.addEventListener("change", handleExportOptionChange);
 elements.pngMode.addEventListener("change", handleExportOptionChange);
 elements.quality.addEventListener("input", handleExportOptionChange);
 elements.lossless.addEventListener("change", handleExportOptionChange);
-elements.sourceFile.addEventListener("change", async () => {
-  const [file] = elements.sourceFile.files;
-  if (!file) return;
-  if (!window.confirm(`Replace ${config.source.path} with ${file.name}?`)) {
-    elements.sourceFile.value = "";
-    return;
-  }
-  elements.import.disabled = true;
-  elements.export.disabled = true;
-  setLiveStatus(elements, "Validating and importing source image…");
-  try {
-    const mediaType = imageMediaType(file);
-    if (!mediaType) {
-      throw new Error("Choose a PNG, JPEG, or GIF image.");
-    }
-    await fetchJSON("/api/import", {
-      method: "POST",
-      headers: {
-        "Content-Type": mediaType,
-        "X-Unit-Art-Token": config.token,
-      },
-      body: file,
-    });
-    window.location.assign("/?imported=1");
-  } catch (error) {
-    setLiveStatus(elements, error.message);
-    elements.import.disabled = false;
-    elements.export.disabled = !hasEncodedPreview;
-    elements.sourceFile.value = "";
-  }
-});
-
 elements.export.addEventListener("click", async () => {
   elements.export.disabled = true;
   setLiveStatus(
