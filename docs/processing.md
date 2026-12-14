@@ -99,7 +99,7 @@ dimensions, alpha presence, encoder, byte count, and SHA-256.
 - Fabricum attempts restoration if replacement fails.
 - Multiple outputs and the export command are not one transaction.
 - Use one writer per output set and make registration retry-safe.
-- Import confirms before replacing the source with a validated PNG.
+- Source uploads are stored in a temporary directory; existing source files are never replaced.
 
 ## Local server
 

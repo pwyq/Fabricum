@@ -18,34 +18,6 @@ import (
 
 const maxSourceUploadBytes = 32 << 20
 
-func (app *application) handleImport(response http.ResponseWriter, request *http.Request) {
-	data, decoded, _, ok := app.readImageUpload(response, request, "import")
-	if !ok {
-		return
-	}
-	app.mutationMu.Lock()
-	defer app.mutationMu.Unlock()
-	if app.config.sourcePath == "" {
-		writeError(response, http.StatusConflict, "select a source before importing")
-		return
-	}
-	if err := validateSourceSize(decoded, app.config); err != nil {
-		writeError(response, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	if err := processing.WriteFileAtomically(app.config.sourcePath, data); err != nil {
-		writeError(response, http.StatusInternalServerError, "write imported source: "+err.Error())
-		return
-	}
-	app.preview = nil
-	config, err := app.clientConfig()
-	if err != nil {
-		writeError(response, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(response, http.StatusOK, config)
-}
-
 func (app *application) handleSourceUpload(response http.ResponseWriter, request *http.Request) {
 	data, decoded, format, ok := app.readImageUpload(response, request, "source upload")
 	if !ok {
@@ -54,7 +26,7 @@ func (app *application) handleSourceUpload(response http.ResponseWriter, request
 	app.mutationMu.Lock()
 	defer app.mutationMu.Unlock()
 	if app.config.sourcePath != "" {
-		writeError(response, http.StatusConflict, "a source is already selected; use import to replace it")
+		writeError(response, http.StatusConflict, "a source is already selected")
 		return
 	}
 	configWithoutSourceList := app.config

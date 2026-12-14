@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.6 - Source image protection
+
+2026-12-14
+
+### Changed
+
+- Removed source image replacement from the editor and API.
+
 ## v0.2.5 - Offline optimization and verified updates
 
 2026-10-17

@@ -80,7 +80,6 @@ func (app *application) handler() http.Handler {
 	mux.HandleFunc("POST /api/source-upload", app.handleSourceUpload)
 	mux.HandleFunc("POST /api/export", app.handleExport)
 	mux.HandleFunc("POST /api/preview", app.handlePreview)
-	mux.HandleFunc("POST /api/import", app.handleImport)
 	mux.HandleFunc("GET /source", app.handleSource)
 	mux.Handle("/", app.static)
 	return securityHeaders(mux)

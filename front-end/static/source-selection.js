@@ -10,7 +10,6 @@ export async function requireSource(
   initialConfig,
   fetchJSON,
   onSourceChanged,
-  onSourceImported,
 ) {
   const sources = initialConfig.sources ?? [];
   let hasSource = Boolean(initialConfig.source);
@@ -35,7 +34,7 @@ export async function requireSource(
   if (hasSource) selectSource(elements.sourceSelector, initialConfig.source.path);
   elements.sourceSelection.hidden = false;
   elements.sourcePathSelection.hidden = !hasSourceList;
-  elements.sourceUpload.hidden = hasSourceList && !hasSource;
+  elements.sourceUpload.hidden = hasSourceList;
 
   if (!hasSource) {
     elements.sourceSummary.textContent = "Choose a source image.";
@@ -46,7 +45,7 @@ export async function requireSource(
 
   const showEditor = () => {
     elements.sourceSelection.hidden = !hasSourceList;
-    elements.sourceUpload.hidden = false;
+    elements.sourceUpload.hidden = true;
     elements.processorControls.hidden = false;
     elements.workspace.hidden = false;
     setLiveStatus(elements, "Adjust both crops, then export.");
@@ -88,11 +87,12 @@ export async function requireSource(
     });
   }
 
-  if (!hasSource || hasSourceList) {
+  if (!hasSource && !hasSourceList) {
     elements.chooseSourceFile.addEventListener("click", () =>
       elements.initialSourceFile.click(),
     );
     elements.initialSourceFile.addEventListener("change", async () => {
+      if (hasSource) return;
       const [file] = elements.initialSourceFile.files;
       if (!file) return;
       const mediaType = imageMediaType(file);
@@ -101,34 +101,18 @@ export async function requireSource(
         elements.initialSourceFile.value = "";
         return;
       }
-      if (
-        hasSource &&
-        !window.confirm(
-          `Replace ${sourceLabel(elements.sourceSelector.value)} with ${file.name}?`,
-        )
-      ) {
-        elements.initialSourceFile.value = "";
-        return;
-      }
       elements.chooseSourceFile.disabled = true;
       setLiveStatus(elements, "Validating source image…");
       try {
-        const selectedConfig = await fetchJSON(
-          hasSource ? "/api/import" : "/api/source-upload",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": mediaType,
-              "X-Unit-Art-Token": initialConfig.token,
-              "X-Fabricum-Source-Name": file.name,
-            },
-            body: file,
+        const selectedConfig = await fetchJSON("/api/source-upload", {
+          method: "POST",
+          headers: {
+            "Content-Type": mediaType,
+            "X-Unit-Art-Token": initialConfig.token,
+            "X-Fabricum-Source-Name": file.name,
           },
-        );
-        if (hasSource) {
-          onSourceImported();
-          return;
-        }
+          body: file,
+        });
         hasSource = true;
         showEditor();
         resolveSource(selectedConfig);

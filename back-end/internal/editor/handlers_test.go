@@ -165,10 +165,14 @@ func TestConfigRejectsInvalidSourceReplacedAfterStartup(t *testing.T) {
 	}
 }
 
-func TestImportEndpointReplacesConfiguredSourcePNG(t *testing.T) {
+func TestSourceUploadPreservesSelectedSource(t *testing.T) {
 	temporary := t.TempDir()
 	config := testProcessorConfig(temporary)
 	writeFixtureImage(t, config.sourcePath, 8, 8)
+	original, err := os.ReadFile(config.sourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
 	app, err := newApplication(config)
 	if err != nil {
 		t.Fatal(err)
@@ -179,61 +183,21 @@ func TestImportEndpointReplacesConfiguredSourcePNG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "http://localhost/api/import", bytes.NewReader(replacement))
+	request := httptest.NewRequest(http.MethodPost, "http://localhost/api/source-upload", bytes.NewReader(replacement))
 	request.Header.Set("Content-Type", "image/png")
 	request.Header.Set("X-Unit-Art-Token", app.token)
 	response := httptest.NewRecorder()
 	app.handler().ServeHTTP(response, request)
-	if response.Code != http.StatusOK {
-		t.Fatalf("expected successful import, got %d: %s", response.Code, response.Body.String())
+	if response.Code != http.StatusConflict {
+		t.Fatalf("expected upload with a selected source to fail, got %d: %s", response.Code, response.Body.String())
 	}
-	var importedConfig clientConfig
-	if err := json.NewDecoder(response.Body).Decode(&importedConfig); err != nil {
-		t.Fatal(err)
-	}
-	if importedConfig.Source.Width != 8 || importedConfig.Source.Height != 8 {
-		t.Fatalf("expected imported 8x8 source, got %dx%d", importedConfig.Source.Width, importedConfig.Source.Height)
-	}
-	info, err := os.Stat(config.sourcePath)
+	current, err := os.ReadFile(config.sourcePath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if importedConfig.Source.Bytes != info.Size() {
-		t.Fatalf("expected source size %d, got %d", info.Size(), importedConfig.Source.Bytes)
+	if !bytes.Equal(current, original) {
+		t.Fatal("source upload changed the selected source file")
 	}
-	imported, err := os.ReadFile(config.sourcePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(imported, replacement) {
-		t.Fatal("expected import to preserve the selected PNG bytes")
-	}
-	assertImageDimensions(t, config.sourcePath, 8, 8)
-}
-
-func TestImportEndpointRejectsWrongSourceSize(t *testing.T) {
-	temporary := t.TempDir()
-	config := testProcessorConfig(temporary)
-	writeFixtureImage(t, config.sourcePath, 8, 8)
-	app, err := newApplication(config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	invalidPath := filepath.Join(temporary, "invalid.png")
-	writeFixtureImage(t, invalidPath, 12, 12)
-	invalid, err := os.ReadFile(invalidPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := httptest.NewRequest(http.MethodPost, "http://localhost/api/import", bytes.NewReader(invalid))
-	request.Header.Set("Content-Type", "image/png")
-	request.Header.Set("X-Unit-Art-Token", app.token)
-	response := httptest.NewRecorder()
-	app.handler().ServeHTTP(response, request)
-	if response.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("expected wrong source size to fail, got %d", response.Code)
-	}
-	assertImageDimensions(t, config.sourcePath, 8, 8)
 }
 
 func TestSourceUploadEndpointSelectsUploadedImage(t *testing.T) {
